@@ -49,8 +49,8 @@
 - **Verify:** save/get returns identical data
 
 ## Phase 5 — Cron Script
-- [ ] Build `cron/run_weekly_digest.py`
-- [ ] Test manually end-to-end
+- [x] Build `cron/run_weekly_digest.py`
+- [x] Test manually end-to-end
 - **Verify:** digest produced/saved without manual intervention, logs written
 
 ## Phase 6 — API
@@ -101,3 +101,6 @@
 ### Phase 4
 - Done: `storage/s3_store.py` — layout `digests/{season}/{round}.json` + `digests/latest.json`; `save_digest`/`get_digest`/`get_latest`/`list_digests` (paginated, skips latest.json).
 - Verified with `moto` mock (no real AWS creds — see BLOCKED): round-trip save/get identical (True), latest + list correct for Phase-3 sample digest.
+### Phase 5
+- Done: `cron/run_weekly_digest.py` (`--season/--round/--force`; auto-detect via `/last/results.json` + race-date check + prior-season fallback; skips existing unless `--force`; S3 save or local `logs/digest_*` fallback; file+stdout logging).
+- Verified unmanned run `--season 2024 --round 24 --force`: pipeline → high-confidence digest → local fallback saved, `logs/cron.log` written. `detect_latest()` live → `('2026','14')` (in-progress season, plausible). Added `logs/digest_*.json` to .gitignore.
