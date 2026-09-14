@@ -54,9 +54,9 @@
 - **Verify:** digest produced/saved without manual intervention, logs written
 
 ## Phase 6 — API
-- [ ] Build `api/main.py`, `api/routes.py`, `GET /digest/{season}/{round}`, `GET /digest/latest`
-- [ ] Build `api/schemas.py`
-- [ ] Run locally with uvicorn
+- [x] Build `api/main.py`, `api/routes.py`, `GET /digest/{season}/{round}`, `GET /digest/latest`
+- [x] Build `api/schemas.py`
+- [x] Run locally with uvicorn
 - **Verify:** hit both endpoints, confirm correct responses
 
 ## Phase 7 — Basic Tests
@@ -104,3 +104,6 @@
 ### Phase 5
 - Done: `cron/run_weekly_digest.py` (`--season/--round/--force`; auto-detect via `/last/results.json` + race-date check + prior-season fallback; skips existing unless `--force`; S3 save or local `logs/digest_*` fallback; file+stdout logging).
 - Verified unmanned run `--season 2024 --round 24 --force`: pipeline → high-confidence digest → local fallback saved, `logs/cron.log` written. `detect_latest()` live → `('2026','14')` (in-progress season, plausible). Added `logs/digest_*.json` to .gitignore.
+### Phase 6
+- Done: `api/schemas.py` (DigestResponse/Sections/CriticNote validation), `api/routes.py` (`/digest/latest`, `/digest/{season}/{round}`, bonus `/digests`, 404/500 handling), `api/main.py` (CORS-open-for-GET for GitHub Pages, `/health`).
+- Verified: TestClient + moto-seeded bucket → 200 on both digest endpoints (correct summary/race_name), 404 on missing round, `/health` ok, `/digests` lists 1 item. Real `uvicorn` boot on :8123 → `{"status":"ok"}`. (Fixed a `from typing` typo caught by the test run.)
