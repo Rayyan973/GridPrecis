@@ -3,7 +3,8 @@
 > Summary (updated at end of build): build not yet started. See phase notes below.
 
 ## BLOCKED
-- (none yet — real S3 bucket / AWS creds / API keys needed later will be listed here)
+- Real S3 bucket + AWS credentials not available in this environment (Phase 4 will use `moto` mock; real bucket must be created/connected manually before deployment).
+- No `TAVILY_API_KEY` and no `GOOGLE_AI_STUDIO_API_KEY` in this environment. Tavily/LLM clients are built with graceful skip; agent tests in Phase 2 use a stubbed `generate` fn. User must supply both keys (local `.env` for dev, Parameter Store `/gridprecis/*` on EC2) before a live end-to-end run.
 
 ## Assumptions
 - Python 3.10.12 (repo pins `requires-python >=3.10`)
@@ -15,18 +16,18 @@
 - Tavily free tier assumed sufficient (~5-10 queries per weekly run, batched)
 
 ## Phase 0 — Project Scaffolding
-- [ ] Create the full folder structure above with empty/placeholder files
-- [ ] Set up `requirements.txt` with initial known dependencies
-- [ ] Create `.gitignore` (Python, env files, logs, venv)
-- [ ] Create `.env.example` listing required keys
-- [ ] Initialize `PROGRESS.md` with this full checklist
+- [x] Create the full folder structure above with empty/placeholder files
+- [x] Set up `requirements.txt` with initial known dependencies
+- [x] Create `.gitignore` (Python, env files, logs, venv)
+- [x] Create `.env.example` listing required keys
+- [x] Initialize `PROGRESS.md` with this full checklist
 - **Verify:** re-open `PROGRESS.md` and confirm checklist matches spec
 
 ## Phase 1 — External API Clients (no agents yet)
-- [ ] Build `clients/jolpica_client.py`
-- [ ] Build `clients/tavily_client.py`
-- [ ] Build `clients/llm_client.py`
-- [ ] Write standalone test script calling each client against a real completed race
+- [x] Build `clients/jolpica_client.py`
+- [x] Build `clients/tavily_client.py`
+- [x] Build `clients/llm_client.py`
+- [x] Write standalone test script calling each client against a real completed race
 - **Verify:** run standalone script, confirm real non-error data, paste samples into notes
 
 ## Phase 2 — Pipeline State & Agents
@@ -86,4 +87,8 @@
 ---
 ## Phase notes
 ### Phase 0
-- (pending)
+- Done: full tree created, verified via `find`; requirements (fastapi, uvicorn, langgraph, langchain-google-genai, boto3, requests, dotenv, pytest + tenacity, pydantic-settings, moto, tavily-python, httpx); .gitignore; .env.example with 5 required keys + extras; git init + commit 3a5b807. Checklist matches spec.
+### Phase 1
+- Done: `app/config.py` (pydantic-settings + optional SSM overlay), `jolpica_client.py` (schedule/race/quali/sprint/standings+prev-round delta/pitstops/laps + `fetch_weekend_bundle` + `is_sprint_weekend`), `tavily_client.py` (single + batched weekend searches), `llm_client.py` (langchain-google-genai wrapper, tenacity retries), `scripts/test_clients_standalone.py`.
+- Verified via venv (requests/tenacity/dotenv/pydantic-settings): `2024/24 Abu Dhabi → winner Norris, pole Norris, standings leader Verstappen, 28 pitstops, 6-lap sample, is_sprint=False`; `2024/21 Brazil → is_sprint=True, sprint winner Norris`. Fixed laps pagination (API paginates over timings; default limit 120 ≈ 6 laps).
+- Tavily + Gemini skipped live (no keys — see BLOCKED). Jolpica sample above confirms shape.
