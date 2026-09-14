@@ -60,8 +60,8 @@
 - **Verify:** hit both endpoints, confirm correct responses
 
 ## Phase 7 — Basic Tests
-- [ ] Add `tests/fixtures/sample_race_data.json`
-- [ ] Pytest for clients (fixtures) + pipeline (mocked agents)
+- [x] Add `tests/fixtures/sample_race_data.json`
+- [x] Pytest for clients (fixtures) + pipeline (mocked agents)
 - **Verify:** `pytest` all pass
 
 ## Phase 8 — Frontend (static, GitHub Pages)
@@ -107,3 +107,6 @@
 ### Phase 6
 - Done: `api/schemas.py` (DigestResponse/Sections/CriticNote validation), `api/routes.py` (`/digest/latest`, `/digest/{season}/{round}`, bonus `/digests`, 404/500 handling), `api/main.py` (CORS-open-for-GET for GitHub Pages, `/health`).
 - Verified: TestClient + moto-seeded bucket → 200 on both digest endpoints (correct summary/race_name), 404 on missing round, `/health` ok, `/digests` lists 1 item. Real `uvicorn` boot on :8123 → `{"status":"ok"}`. (Fixed a `from typing` typo caught by the test run.)
+### Phase 7
+- Done: recorded `tests/fixtures/sample_race_data.json` (live Jolpica 2024/24 bundle, ~76KB) so tests need no network; `test_clients.py` (fixture shape, sprint flag, key-missing errors), `test_pipeline.py` (analyst ground truth, critic planted-claim, full offline graph), `test_storage_api.py` (moto round-trip + API endpoints).
+- Verified: `pytest tests/ -q` → **9 passed**. (One self-inflicted failure fixed: assertion on missing docstring.)
