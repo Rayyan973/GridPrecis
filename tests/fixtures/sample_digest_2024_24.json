@@ -1,0 +1,186 @@
+{
+ "season": "2024",
+ "round": "24",
+ "race_name": "Abu Dhabi Grand Prix",
+ "circuit": "Yas Marina Circuit",
+ "date": "2024-12-08",
+ "is_sprint_weekend": false,
+ "generated_at_utc": "2026-09-14T23:34:30.933457+00:00",
+ "summary": "Abu Dhabi Grand Prix (2024 R24): Lando Norris wins; pole Lando Norris. Confidence: high.",
+ "sections": {
+  "qualifying_recap": "Lando Norris took pole with 1:22.595 for the Abu Dhabi Grand Prix.",
+  "race_recap": "Abu Dhabi Grand Prix result: 1. Lando Norris (McLaren), 2. Carlos Sainz (Ferrari), 3. Charles Leclerc (Ferrari). Fastest lap: Kevin Magnussen (1:25.637).",
+  "standings_impact": "Drivers' leader: Max Verstappen (437 pts). Constructors' leader: McLaren (666 pts).",
+  "key_storylines": [
+   "F1 2024 Abu Dhabi practice notes: McLaren looked strong in FP2.",
+   "F1 2024 Abu Dhabi incidents: Verstappen-Piastri clash at turn 1."
+  ],
+  "sprint_recap": null
+ },
+ "analyst_facts": {
+  "race_name": "Abu Dhabi Grand Prix",
+  "season": "2024",
+  "round": "24",
+  "circuit": "Yas Marina Circuit",
+  "date": "2024-12-08",
+  "is_sprint_weekend": false,
+  "podium": [
+   {
+    "position": "1",
+    "driver": "Lando Norris",
+    "constructor": "McLaren",
+    "time_or_gap": "1:26:33.291",
+    "points": "25"
+   },
+   {
+    "position": "2",
+    "driver": "Carlos Sainz",
+    "constructor": "Ferrari",
+    "time_or_gap": "+5.832",
+    "points": "18"
+   },
+   {
+    "position": "3",
+    "driver": "Charles Leclerc",
+    "constructor": "Ferrari",
+    "time_or_gap": "+31.928",
+    "points": "15"
+   }
+  ],
+  "pole": {
+   "driver": "Lando Norris",
+   "constructor": "McLaren",
+   "q3_time": "1:22.595"
+  },
+  "fastest_lap": {
+   "driver": "Kevin Magnussen",
+   "time": "1:25.637",
+   "lap": "57"
+  },
+  "sprint": {
+   "winner": null,
+   "top3": [],
+   "note": "not a sprint weekend"
+  },
+  "driver_standings_top5": [
+   {
+    "position": "1",
+    "driver": "Max Verstappen",
+    "points": "437",
+    "delta_positions": 0
+   },
+   {
+    "position": "2",
+    "driver": "Lando Norris",
+    "points": "374",
+    "delta_positions": 0
+   },
+   {
+    "position": "3",
+    "driver": "Charles Leclerc",
+    "points": "356",
+    "delta_positions": 0
+   },
+   {
+    "position": "4",
+    "driver": "Oscar Piastri",
+    "points": "292",
+    "delta_positions": 0
+   },
+   {
+    "position": "5",
+    "driver": "Carlos Sainz",
+    "points": "290",
+    "delta_positions": 0
+   }
+  ],
+  "constructor_standings_top5": [
+   {
+    "position": "1",
+    "constructor": "McLaren",
+    "points": "666",
+    "delta_positions": 0
+   },
+   {
+    "position": "2",
+    "constructor": "Ferrari",
+    "points": "652",
+    "delta_positions": 0
+   },
+   {
+    "position": "3",
+    "constructor": "Red Bull",
+    "points": "589",
+    "delta_positions": 0
+   },
+   {
+    "position": "4",
+    "constructor": "Mercedes",
+    "points": "468",
+    "delta_positions": 0
+   },
+   {
+    "position": "5",
+    "constructor": "Aston Martin",
+    "points": "94",
+    "delta_positions": 0
+   }
+  ],
+  "retirements": [
+   "Alexander Albon",
+   "Yuki Tsunoda",
+   "Guanyu Zhou",
+   "Lance Stroll",
+   "Jack Doohan",
+   "Kevin Magnussen",
+   "Liam Lawson",
+   "Valtteri Bottas",
+   "Franco Colapinto",
+   "Sergio P\u00e9rez"
+  ],
+  "pit_summary": {
+   "total_stops": 28,
+   "note": "28 recorded stops; early leader (lap 1): norris"
+  },
+  "gaps": []
+ },
+ "storylines": {
+  "storylines": [
+   {
+    "title": "F1 2024 Abu Dhabi practice notes",
+    "summary": "McLaren looked strong in FP2.",
+    "sources": [
+     "https://example.com/fp2",
+     "https://example.com/ham"
+    ],
+    "confidence": "medium",
+    "sessions": [
+     "paddock"
+    ]
+   },
+   {
+    "title": "F1 2024 Abu Dhabi incidents",
+    "summary": "Verstappen-Piastri clash at turn 1.",
+    "sources": [
+     "https://example.com/clash"
+    ],
+    "confidence": "medium",
+    "sessions": [
+     "paddock"
+    ]
+   }
+  ],
+  "driver_quotes": [],
+  "coverage_note": "Offline synthesis for Abu Dhabi Grand Prix: 2 web items grouped by query. FP1/FP2/FP3 coverage is web-search only (Jolpica has no practice data)."
+ },
+ "critic_note": {
+  "confidence": "high",
+  "sources_note": "Checked 10 sentences: 10 grounded, 0 ungrounded. Facts source: Jolpica-F1 2024 R24. Narrative sources: 3 URLs from Tavily. FP sessions are web-search only (no Jolpica practice data).",
+  "ungrounded_claims": []
+ },
+ "sources": [
+  "https://example.com/fp2",
+  "https://example.com/ham",
+  "https://example.com/clash"
+ ]
+}

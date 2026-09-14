@@ -1,7 +1,8 @@
 """Shared LangGraph state schema. Single source of truth for the pipeline."""
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
+from operator import add
 from typing_extensions import TypedDict
 
 
@@ -19,4 +20,4 @@ class DigestState(TypedDict, total=False):
     draft: dict[str, Any]  # writer sections
     critic_note: dict[str, Any]  # annotation-only confidence/sources note
     final_digest: dict[str, Any]  # assembled output served/stored
-    run_log: list[str]  # lightweight trace appended by each node
+    run_log: Annotated[list[str], add]  # reducer: parallel nodes append safely

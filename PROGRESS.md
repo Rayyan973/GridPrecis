@@ -39,8 +39,8 @@
 - **Verify each agent individually**, log samples in PROGRESS.md
 
 ## Phase 3 — Wire the LangGraph Pipeline
-- [ ] Build `pipeline/graph.py` (parallel analyst+researcher → writer → critic)
-- [ ] Run full graph end-to-end for one real completed race
+- [x] Build `pipeline/graph.py` (parallel analyst+researcher → writer → critic)
+- [x] Run full graph end-to-end for one real completed race
 - **Verify:** final JSON has all expected fields; save sample to `tests/fixtures/`
 
 ## Phase 4 — Storage Layer
@@ -95,3 +95,6 @@
 ### Phase 2
 - Done: `pipeline/state.py` (DigestState TypedDict), 4 prompt .txt files, 4 agent modules. All agents accept injectable `generate`/`search_fn` so they run offline: analyst is deterministic extraction (never hallucinates facts); researcher/writer use template fallbacks when no LLM key; critic is deterministic sentence-level grounding + optional LLM second opinion.
 - Verified via `scripts/test_agents_standalone.py` on 2024/24: analyst → podium Norris/Sainz/Leclerc, pole Norris 1:22.595, fastest Magnussen 1:25.637, standings leader Verstappen 437pts, gaps []; researcher (stubbed Tavily) → 2 storylines with sources; writer → readable draft, sprint_recap null (non-sprint); critic on poisoned draft → flagged exactly `Lewis Hamilton won... 500 points...` (medium); clean draft → high, 0 ungrounded. Fixed initial critic false positives (race-name words, lap-time normalization, sentence-start capitals).
+### Phase 3
+- Done: `pipeline/graph.py` with fetch → (analyst ∥ researcher) → writer → critic → assemble; injectable deps via closure (LangGraph drops unknown state keys — fixed after first E2E attempt ignored the stub search fn); `run_log` uses `Annotated[list, add]` reducer (fixed parallel fan-in InvalidUpdateError).
+- Verified E2E on 2024/24 (live Jolpica + stub Tavily): all 13 top-level fields populated; summary `Abu Dhabi GP: Norris wins, pole Norris, confidence high`; 2 key storylines; sources tracked (3 URLs); sprint_recap null. Sprint path verified on 2024/21: is_sprint=True, sprint_recap `winner Norris, top3 Norris/Piastri/Leclerc`. Saved `tests/fixtures/sample_digest_2024_24.json`. Tested on langgraph 1.2.11 → relaxed pins to `>=` ranges in requirements.txt.
