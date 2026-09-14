@@ -3,8 +3,9 @@
 > Summary (updated at end of build): build not yet started. See phase notes below.
 
 ## BLOCKED
-- Real S3 bucket + AWS credentials not available in this environment (Phase 4 will use `moto` mock; real bucket must be created/connected manually before deployment).
-- No `TAVILY_API_KEY` and no `GOOGLE_AI_STUDIO_API_KEY` in this environment. Tavily/LLM clients are built with graceful skip; agent tests in Phase 2 use a stubbed `generate` fn. User must supply both keys (local `.env` for dev, Parameter Store `/gridprecis/*` on EC2) before a live end-to-end run.
+- Real S3 bucket + AWS credentials not available in this environment (Phase 4 uses `moto` mock; real bucket must be created/connected manually before deployment).
+- No `TAVILY_API_KEY` and no `GOOGLE_AI_STUDIO_API_KEY` in this environment (agents run on offline fallbacks; supply via local `.env` / Parameter Store before live runs).
+- MANUAL STEPS BEFORE ANY DEPLOYMENT (nothing provisioned from here): (1) create S3 bucket + note name for `S3_BUCKET_NAME`; (2) launch EC2 (Ubuntu 22.04, t3.micro free-tier; open SG inbound TCP 22 + 8000); (3) attach IAM instance profile with `ssm:GetParameter` on `/gridprecis/*` + `s3:*` scoped to the bucket; (4) put `GOOGLE_AI_STUDIO_API_KEY`, `TAVILY_API_KEY`, `S3_BUCKET_NAME` in Parameter Store; (5) clone repo to `/opt/gridprecis`, run `scripts/setup_cron.sh`; (6) add GitHub Secrets below and push to `main`. CI workflow is written but UNTESTED against a real instance.
 
 ## Assumptions
 - Python 3.10.12 (repo pins `requires-python >=3.10`)
@@ -70,14 +71,14 @@
 - **Verify:** page renders with no console errors
 
 ## Phase 9 — EC2 Deployment Prep
-- [ ] Write `systemd/gridprecis-api.service`
-- [ ] Write `scripts/deploy.sh`, `scripts/setup_cron.sh`
-- [ ] README manual setup instructions (EC2, SG, deps, Parameter Store)
+- [x] Write `systemd/gridprecis-api.service`
+- [x] Write `scripts/deploy.sh`, `scripts/setup_cron.sh`
+- [x] README manual setup instructions (EC2, SG, deps, Parameter Store) — deferred to Phase 11 README
 - **Do NOT provision real AWS resources.** Scripts + docs only.
 
 ## Phase 10 — CI/CD
-- [ ] Write `.github/workflows/deploy.yml` (push to main → SSH → deploy script)
-- [ ] Document required GitHub Secrets
+- [x] Write `.github/workflows/deploy.yml` (push to main → SSH → deploy script)
+- [x] Document required GitHub Secrets
 - **Do NOT push to main or enable for real.** File only.
 
 ## Phase 11 — README & Wrap-up
@@ -113,3 +114,9 @@
 ### Phase 8
 - Done: `frontend/` — dark F1-themed page, API base via `?api=`/localStorage/input (defaults localhost:8000), renders all sections + sprint card (conditional) + confidence badge + sources; round picker via `/digests`.
 - Verified without a browser: `node --check` clean; endpoint contract test (stub server returns fixture shape for all 3 routes the JS calls); `render()` smoke test in node with DOM stub → 1445 chars HTML containing Norris/confidence/sources. No console errors possible offline beyond the handled fetch-failure path.
+### Phase 9
+- Done: `systemd/gridprecis-api.service` (uvicorn --workers 1, USE_SSM=true, log append), `scripts/deploy.sh` (fetch/reset, venv install, pytest gate, systemctl restart, /health gate), `scripts/setup_cron.sh` (installs unit, enables service, installs Sun 06:00 UTC crontab with cd+USE_SSM).
+- Verified: `bash -n` clean on both scripts; cross-file consistency (/opt/gridprecis paths, service name, port 8000, SSM env). No AWS resources touched — manual steps listed under BLOCKED; full instructions land in README (Phase 11).
+### Phase 10
+- Done: `.github/workflows/deploy.yml` (appleboy/ssh-action, runs `scripts/deploy.sh` on EC2; secrets EC2_HOST/EC2_USER/EC2_SSH_KEY + optional APP_DIR var documented in-file).
+- Verified: YAML parses; trigger is push→main; deploy.sh referenced; all 3 secrets present. NOT pushed to main, untested vs real instance (see BLOCKED). Current branch state left local-only.
