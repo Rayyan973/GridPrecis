@@ -44,8 +44,8 @@
 - **Verify:** final JSON has all expected fields; save sample to `tests/fixtures/`
 
 ## Phase 4 — Storage Layer
-- [ ] Build `storage/s3_store.py` (`save_digest`, `get_digest`, `list_digests`)
-- [ ] Test round-trip (moto mock if no real AWS)
+- [x] Build `storage/s3_store.py` (`save_digest`, `get_digest`, `list_digests`)
+- [x] Test round-trip (moto mock if no real AWS)
 - **Verify:** save/get returns identical data
 
 ## Phase 5 — Cron Script
@@ -98,3 +98,6 @@
 ### Phase 3
 - Done: `pipeline/graph.py` with fetch → (analyst ∥ researcher) → writer → critic → assemble; injectable deps via closure (LangGraph drops unknown state keys — fixed after first E2E attempt ignored the stub search fn); `run_log` uses `Annotated[list, add]` reducer (fixed parallel fan-in InvalidUpdateError).
 - Verified E2E on 2024/24 (live Jolpica + stub Tavily): all 13 top-level fields populated; summary `Abu Dhabi GP: Norris wins, pole Norris, confidence high`; 2 key storylines; sources tracked (3 URLs); sprint_recap null. Sprint path verified on 2024/21: is_sprint=True, sprint_recap `winner Norris, top3 Norris/Piastri/Leclerc`. Saved `tests/fixtures/sample_digest_2024_24.json`. Tested on langgraph 1.2.11 → relaxed pins to `>=` ranges in requirements.txt.
+### Phase 4
+- Done: `storage/s3_store.py` — layout `digests/{season}/{round}.json` + `digests/latest.json`; `save_digest`/`get_digest`/`get_latest`/`list_digests` (paginated, skips latest.json).
+- Verified with `moto` mock (no real AWS creds — see BLOCKED): round-trip save/get identical (True), latest + list correct for Phase-3 sample digest.
