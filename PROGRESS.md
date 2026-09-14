@@ -1,6 +1,9 @@
 # GridPrécis — Build Progress
 
-> Summary (updated at end of build): build not yet started. See phase notes below.
+> FINAL SUMMARY (all 12 phases complete, commits per phase on local branch `master`, nothing pushed):
+> - DONE: scaffolding, 3 API clients (Jolpica verified live), state + 4 agents (isolation-tested; critic flags planted claims, clean drafts score high), LangGraph E2E incl. sprint path, S3 layer (moto round-trip identical), cron (unmanned run + auto-detect OK), FastAPI (both endpoints + live uvicorn OK), 9 pytest tests passing, static frontend (contract + render smoke OK), systemd/deploy/cron scripts (syntax + consistency checked), CI workflow (YAML verified, file only), full README.
+> - BLOCKED / NEEDS YOU: (1) `TAVILY_API_KEY` + `GOOGLE_AI_STUDIO_API_KEY` — without these, pipeline runs on offline template fallbacks (no live LLM narratives); (2) real S3 bucket + AWS creds; (3) EC2 launch, SG, IAM, Parameter Store, first deploy, GitHub Secrets — full manual steps under BLOCKED + README. CI untested vs real instance.
+> - CHECK FIRST: `README.md`, then `tests/fixtures/sample_digest_2024_24.json` (real E2E output shape), then run `pytest` + `scripts/test_clients_standalone.py` once keys exist. No secrets are committed (only `.env.example` placeholders).
 
 ## BLOCKED
 - Real S3 bucket + AWS credentials not available in this environment (Phase 4 uses `moto` mock; real bucket must be created/connected manually before deployment).
@@ -8,11 +11,11 @@
 - MANUAL STEPS BEFORE ANY DEPLOYMENT (nothing provisioned from here): (1) create S3 bucket + note name for `S3_BUCKET_NAME`; (2) launch EC2 (Ubuntu 22.04, t3.micro free-tier; open SG inbound TCP 22 + 8000); (3) attach IAM instance profile with `ssm:GetParameter` on `/gridprecis/*` + `s3:*` scoped to the bucket; (4) put `GOOGLE_AI_STUDIO_API_KEY`, `TAVILY_API_KEY`, `S3_BUCKET_NAME` in Parameter Store; (5) clone repo to `/opt/gridprecis`, run `scripts/setup_cron.sh`; (6) add GitHub Secrets below and push to `main`. CI workflow is written but UNTESTED against a real instance.
 
 ## Assumptions
-- Python 3.10.12 (repo pins `requires-python >=3.10`)
+- Python 3.10.12 (minimum supported; LangGraph requires >=3.10)
 - LLM model default `gemini-3.5-flash` (override via `GEMINI_MODEL`), via Google AI Studio API
 - AWS region default `us-east-1` (override via `AWS_REGION`); all timestamps stored in UTC
 - Cron default Sunday 06:00 UTC (see `scripts/setup_cron.sh`); user may change later
-- Sprint weekends: detect via Schedule `Sprint` date; fetch `sprint/` + `sprintShootout` when present
+- Sprint weekends: detect via Schedule `Sprint` date; fetch `sprint/` results when present (qualifying.json covers the GP grid). Sprint-shootout times are not separately fetched — noted as a gap.
 - Logging: stdlib JSON-ish logging to `logs/` + stdout; `tenacity` retry/backoff on HTTP clients
 - Tavily free tier assumed sufficient (~5-10 queries per weekly run, batched)
 
@@ -82,8 +85,8 @@
 - **Do NOT push to main or enable for real.** File only.
 
 ## Phase 11 — README & Wrap-up
-- [ ] Full README (overview, arch ASCII, setup, limitations incl. FP1/FP2/FP3 gap, example output)
-- [ ] Final PROGRESS.md review, summary at top, BLOCKED listed
+- [x] Full README (overview, arch ASCII, setup, limitations incl. FP1/FP2/FP3 gap, example output)
+- [x] Final PROGRESS.md review, summary at top, BLOCKED listed
 
 ---
 ## Phase notes
