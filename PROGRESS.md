@@ -31,11 +31,11 @@
 - **Verify:** run standalone script, confirm real non-error data, paste samples into notes
 
 ## Phase 2 — Pipeline State & Agents
-- [ ] Define `pipeline/state.py`
-- [ ] `prompts/data_analyst_prompt.txt` + `agents/data_analyst.py`; standalone test
-- [ ] `prompts/storyline_researcher_prompt.txt` + `agents/storyline_researcher.py`; standalone test
-- [ ] `prompts/writer_prompt.txt` + `agents/writer.py`; standalone test with hardcoded inputs
-- [ ] `prompts/critic_prompt.txt` + `agents/critic.py`; standalone test with inserted unsupported claim
+- [x] Define `pipeline/state.py`
+- [x] `prompts/data_analyst_prompt.txt` + `agents/data_analyst.py`; standalone test
+- [x] `prompts/storyline_researcher_prompt.txt` + `agents/storyline_researcher.py`; standalone test
+- [x] `prompts/writer_prompt.txt` + `agents/writer.py`; standalone test with hardcoded inputs
+- [x] `prompts/critic_prompt.txt` + `agents/critic.py`; standalone test with inserted unsupported claim
 - **Verify each agent individually**, log samples in PROGRESS.md
 
 ## Phase 3 — Wire the LangGraph Pipeline
@@ -92,3 +92,6 @@
 - Done: `app/config.py` (pydantic-settings + optional SSM overlay), `jolpica_client.py` (schedule/race/quali/sprint/standings+prev-round delta/pitstops/laps + `fetch_weekend_bundle` + `is_sprint_weekend`), `tavily_client.py` (single + batched weekend searches), `llm_client.py` (langchain-google-genai wrapper, tenacity retries), `scripts/test_clients_standalone.py`.
 - Verified via venv (requests/tenacity/dotenv/pydantic-settings): `2024/24 Abu Dhabi → winner Norris, pole Norris, standings leader Verstappen, 28 pitstops, 6-lap sample, is_sprint=False`; `2024/21 Brazil → is_sprint=True, sprint winner Norris`. Fixed laps pagination (API paginates over timings; default limit 120 ≈ 6 laps).
 - Tavily + Gemini skipped live (no keys — see BLOCKED). Jolpica sample above confirms shape.
+### Phase 2
+- Done: `pipeline/state.py` (DigestState TypedDict), 4 prompt .txt files, 4 agent modules. All agents accept injectable `generate`/`search_fn` so they run offline: analyst is deterministic extraction (never hallucinates facts); researcher/writer use template fallbacks when no LLM key; critic is deterministic sentence-level grounding + optional LLM second opinion.
+- Verified via `scripts/test_agents_standalone.py` on 2024/24: analyst → podium Norris/Sainz/Leclerc, pole Norris 1:22.595, fastest Magnussen 1:25.637, standings leader Verstappen 437pts, gaps []; researcher (stubbed Tavily) → 2 storylines with sources; writer → readable draft, sprint_recap null (non-sprint); critic on poisoned draft → flagged exactly `Lewis Hamilton won... 500 points...` (medium); clean draft → high, 0 ungrounded. Fixed initial critic false positives (race-name words, lap-time normalization, sentence-start capitals).
