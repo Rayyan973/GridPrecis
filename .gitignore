@@ -9,6 +9,7 @@ venv/
 
 # Logs
 logs/*.log
+logs/digest_*.json
 
 # OS
 .DS_Store
