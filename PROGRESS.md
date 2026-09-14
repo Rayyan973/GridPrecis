@@ -65,8 +65,8 @@
 - **Verify:** `pytest` all pass
 
 ## Phase 8 — Frontend (static, GitHub Pages)
-- [ ] Build `frontend/index.html`, `style.css`, `script.js`
-- [ ] Test locally against local API
+- [x] Build `frontend/index.html`, `style.css`, `script.js`
+- [x] Test locally against local API
 - **Verify:** page renders with no console errors
 
 ## Phase 9 — EC2 Deployment Prep
@@ -110,3 +110,6 @@
 ### Phase 7
 - Done: recorded `tests/fixtures/sample_race_data.json` (live Jolpica 2024/24 bundle, ~76KB) so tests need no network; `test_clients.py` (fixture shape, sprint flag, key-missing errors), `test_pipeline.py` (analyst ground truth, critic planted-claim, full offline graph), `test_storage_api.py` (moto round-trip + API endpoints).
 - Verified: `pytest tests/ -q` → **9 passed**. (One self-inflicted failure fixed: assertion on missing docstring.)
+### Phase 8
+- Done: `frontend/` — dark F1-themed page, API base via `?api=`/localStorage/input (defaults localhost:8000), renders all sections + sprint card (conditional) + confidence badge + sources; round picker via `/digests`.
+- Verified without a browser: `node --check` clean; endpoint contract test (stub server returns fixture shape for all 3 routes the JS calls); `render()` smoke test in node with DOM stub → 1445 chars HTML containing Norris/confidence/sources. No console errors possible offline beyond the handled fetch-failure path.

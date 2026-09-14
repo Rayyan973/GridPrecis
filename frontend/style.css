@@ -1,1 +1,12 @@
-/* TODO */
+:root { --bg: #0d1117; --fg: #e6edf3; --accent: #e10600; --card: #161b22; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+header { padding: 1.5rem; border-bottom: 3px solid var(--accent); }
+h1 { margin: 0; } .tagline { opacity: .7; margin: .25rem 0 1rem; }
+main { max-width: 800px; margin: 0 auto; padding: 1rem; }
+.card { background: var(--card); border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; }
+.badge.high { background: #1a7f37; } .badge.medium { background: #9e6a03; } .badge.low { background: #b62324; }
+ul { padding-left: 1.2rem; } a { color: #79c0ff; }
+footer { opacity: .6; font-size: .8rem; padding: 1rem; text-align: center; }
+input, select, button { padding: .4rem .6rem; border-radius: 6px; border: 1px solid #444; }
