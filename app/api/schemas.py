@@ -1,7 +1,4 @@
-"""Response schemas (validation for stored digests served by the API)."""
-from __future__ import annotations
-
-from typing import Any, Optional
+from typing import Any
 from pydantic import BaseModel, Field
 
 
@@ -10,13 +7,15 @@ class Sections(BaseModel):
     race_recap: str = ""
     standings_impact: str = ""
     key_storylines: list[str] = Field(default_factory=list)
-    sprint_recap: Optional[str] = None
+    sprint_recap: str | None = None
 
 
 class CriticNote(BaseModel):
-    confidence: Optional[str] = None
-    sources_note: Optional[str] = None
+    confidence: str | None = None
+    sources_note: str | None = None
     ungrounded_claims: list[dict[str, Any]] = Field(default_factory=list)
+    revision_applied: bool | None = None
+    llm_second_opinion: str | None = None
 
 
 class DigestResponse(BaseModel):

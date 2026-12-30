@@ -1,19 +1,12 @@
-"""Phase-2 verification: each agent in isolation (no LLM/Tavily keys needed).
-
-1. Data Analyst vs real Jolpica bundle (2024/24) → structured facts
-2. Storyline Researcher with stubbed Tavily data → storylines
-3. Writer with hardcoded 1+2 outputs → readable draft
-4. Critic vs draft with deliberately inserted false claim → must flag it
-"""
+#check each agent against Abu Dhabi with recorded search results
 import json
-import logging
-import os
 import sys
+from pathlib import Path
+from unittest.mock import patch
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-logging.basicConfig(level=logging.WARNING)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.clients import jolpica_client
+from app.clients import jolpica_client, llm_client
 from app.pipeline.agents import data_analyst, storyline_researcher, writer, critic
 
 STUB_SEARCH = {
@@ -32,46 +25,40 @@ STUB_SEARCH = {
     ],
 }
 
-
-def main():
-    print("=== 1. Data Analyst (live Jolpica 2024/24) ===")
+@patch.object(llm_client, "generator", return_value=None)
+def main(_generate):
     bundle = jolpica_client.fetch_weekend_bundle(2024, 24)
-    s1 = data_analyst.run({"weekend_bundle": bundle, "season": "2024", "round": "24"})
-    facts = s1["analyst_facts"]
-    print("podium:", [(p["position"], p["driver"], p["points"]) for p in facts["podium"]])
+    state = {"weekend_bundle": bundle, "season": "2024", "round": "24"}
+    state.update(data_analyst.run(state))
+    facts = state["analyst_facts"]
+    print("podium:", [(row["position"], row["driver"], row["points"]) for row in facts["podium"]])
     print("pole:", facts["pole"], "| fastest:", facts["fastest_lap"])
     print("standings leader:", facts["driver_standings_top5"][0], "| gaps:", facts["gaps"])
-    assert facts["podium"][0]["driver"] == "Lando Norris", "unexpected winner"
+    assert facts["podium"][0]["driver"] == "Lando Norris"
     assert facts["is_sprint_weekend"] is False
 
-    print("\n=== 2. Storyline Researcher (stubbed Tavily) ===")
-    s2 = storyline_researcher.run(
-        {"season": "2024", "round": "24", "race_name": facts["race_name"]},
-        search_fn=lambda *a: STUB_SEARCH)
-    sl = s2["storylines"]
-    print("storylines:", len(sl["storylines"]), "| note:", sl["coverage_note"][:120])
-    assert len(sl["storylines"]) >= 2 and all(x.get("sources") for x in sl["storylines"])
+    state.update(storyline_researcher.run(state, search_fn=lambda *args: STUB_SEARCH))
+    stories = state["storylines"]["storylines"]
+    print("storylines:", len(stories), "| note:", state["storylines"]["coverage_note"])
+    assert len(stories) >= 2 and all(item["sources"] for item in stories)
 
-    print("\n=== 3. Writer (hardcoded 1+2) ===")
-    s3 = writer.run({"analyst_facts": facts, "storylines": sl})
-    d = s3["draft"]
-    print("quali:", d["qualifying_recap"][:150])
-    print("race:", d["race_recap"][:200])
-    assert "Norris" in d["race_recap"] and d["sprint_recap"] is None
+    state.update(writer.run(state))
+    draft = state["draft"]
+    print("quali:", draft["qualifying_recap"])
+    print("race:", draft["race_recap"])
+    assert "Norris" in draft["race_recap"] and draft["sprint_recap"] is None
 
-    print("\n=== 4. Critic (draft + INSERTED FALSE CLAIM) ===")
-    poisoned = dict(d)
-    poisoned["race_recap"] = d["race_recap"] + " Lewis Hamilton won the race with a record 500 points in his debut for Ferrari."
-    note = critic.run({"analyst_facts": facts, "storylines": sl, "draft": poisoned})["critic_note"]
-    print("confidence:", note["confidence"])
-    print("flagged:", json.dumps(note["ungrounded_claims"], indent=1)[:600])
-    assert any("Hamilton" in u["quote"] for u in note["ungrounded_claims"]), "critic MISSED the planted claim!"
-    # Clean draft should be high confidence
-    clean = critic.run({"analyst_facts": facts, "storylines": sl, "draft": d})["critic_note"]
+    clean = critic.run(state)["critic_note"]
     print("clean-draft confidence:", clean["confidence"], "| ungrounded:", len(clean["ungrounded_claims"]))
+    assert clean["confidence"] == "high"
 
-    print("\nAGENT_ISOLATION_TESTS_DONE")
-
+    #plant one false result
+    draft["race_recap"] += " Lewis Hamilton won the race with a record 500 points in his debut for Ferrari."
+    note = critic.run(state)["critic_note"]
+    print("confidence:", note["confidence"])
+    print("flagged:", json.dumps(note["ungrounded_claims"], indent=1))
+    assert any("Hamilton" in flag["quote"] for flag in note["ungrounded_claims"])
+    print("AGENT_ISOLATION_TESTS_DONE")
 
 if __name__ == "__main__":
     main()

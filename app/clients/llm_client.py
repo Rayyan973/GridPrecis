@@ -1,42 +1,38 @@
-"""Thin wrapper around Google AI Studio (Gemini) text generation."""
-from __future__ import annotations
+import json
 
-import logging
-import os
-from typing import Optional
+from tenacity import retry, stop_after_attempt, wait_exponential
 
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from app.config import get_settings
 
-log = logging.getLogger(__name__)
+def generator(override):
+    if override is not None:
+        return override
+    if get_settings().GOOGLE_AI_STUDIO_API_KEY:
+        return generate
 
+def parse_json(text):
+    start = text.find("{")
+    end = text.rfind("}")
+    if start == -1 or end < start:
+        raise ValueError("expected a JSON object")
+    return json.loads(text[start:end+1])
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8), reraise=True)
-def generate(
-    prompt: str,
-    api_key: Optional[str] = None,
-    model: Optional[str] = None,
-    max_output_tokens: int = 2048,
-    temperature: float = 0.4,
-) -> str:
-    """Generate text via langchain-google-genai. Raises if key/model missing."""
-    key = api_key or os.getenv("GOOGLE_AI_STUDIO_API_KEY", "")
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(max=8), reraise=True)
+def _invoke(model, prompt):
+    return model.invoke(prompt).content
+
+def generate(prompt, api_key=None, model=None, max_output_tokens=2048, temperature=0.4):
+    settings = get_settings()
+    key = api_key or settings.GOOGLE_AI_STUDIO_API_KEY
     if not key:
         raise RuntimeError("GOOGLE_AI_STUDIO_API_KEY is not set")
-    model_name = model or os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
-    os.environ["GOOGLE_API_KEY"] = key
-    try:
-        from langchain_google_genai import ChatGoogleGenerativeAI
-    except ImportError as e:
-        raise RuntimeError(f"langchain-google-genai not installed: {e}")
-    llm = ChatGoogleGenerativeAI(model=model_name, max_output_tokens=max_output_tokens, temperature=temperature)
-    log.info("LLM generate via %s (%d prompt chars)", model_name, len(prompt))
-    try:
-        msg = llm.invoke(prompt)
-        text = getattr(msg, "content", str(msg))
-        return text if isinstance(text, str) else str(text)
-    except Exception as e:
-        # Retry on transient API errors only
-        if "API key" in str(e) or "API_KEY" in str(e):
-            raise
-        log.warning("LLM call failed, retrying: %s", e)
-        raise
+
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    llm = ChatGoogleGenerativeAI(
+        api_key=key, model=model or settings.GEMINI_MODEL,
+        max_output_tokens=max_output_tokens, temperature=temperature
+    )
+    text = _invoke(llm, prompt)
+    if isinstance(text, list):
+        return "".join(item if isinstance(item, str) else item.get("text", "") for item in text)
+    return text

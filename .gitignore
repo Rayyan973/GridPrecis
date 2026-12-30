@@ -9,6 +9,7 @@ venv/
 
 # Logs
 logs/*.log
+logs/last_failure.json
 logs/digest_*.json
 
 # OS

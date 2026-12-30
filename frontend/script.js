@@ -1,65 +1,123 @@
-/* GridPrécis static frontend — vanilla JS, no build step.
-   API base resolution: ?api= query param > saved localStorage > default placeholder. */
 const DEFAULT_API = "http://localhost:8000";
+const app = document.getElementById("app");
+const pick = document.getElementById("digestPick");
+const input = document.getElementById("apiBase");
+const page = new URL(location.href);
+let base;
+let request;
 
-const $ = (id) => document.getElementById(id);
-
-function apiBase() {
-  const q = new URLSearchParams(location.search).get("api");
-  if (q) { localStorage.setItem("gp_api", q); return q.replace(/\/$/, ""); }
-  return (localStorage.getItem("gp_api") || DEFAULT_API).replace(/\/$/, "");
+function add(parent, tag, text, className="") {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    parent.append(node);
+    return node;
 }
 
-async function getJSON(path) {
-  const r = await fetch(apiBase() + path);
-  if (!r.ok) throw new Error(`HTTP ${r.status} on ${path}`);
-  return r.json();
+function section(title, text) {
+    const block = add(app, "section", "");
+    add(block, "h3", title);
+    if(text) add(block, "p", text);
+    return block;
 }
 
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-}
+function render(digest) {
+    const sections = digest.sections;
+    const note = digest.critic_note;
+    app.replaceChildren();
 
-function render(d) {
-  const s = d.sections || {};
-  const conf = (d.critic_note && d.critic_note.confidence) || "n/a";
-  const stories = (s.key_storylines || []).map((x) => `<li>${esc(x)}</li>`).join("");
-  const sources = (d.sources || []).map((u) => `<li><a href="${esc(u)}">${esc(u)}</a></li>`).join("");
-  $("app").innerHTML = `
-    <h2>${esc(d.race_name)} <small>(${esc(d.season)} R${esc(d.round)}${d.is_sprint_weekend ? " · Sprint" : ""})</small></h2>
-    <p>${esc(d.summary)}</p>
-    <p><span class="badge ${esc(conf)}">confidence: ${esc(conf)}</span>
-       <small> · generated ${esc(d.generated_at_utc)}</small></p>
-    <div class="card"><h3>Qualifying</h3><p>${esc(s.qualifying_recap)}</p></div>
-    <div class="card"><h3>Race</h3><p>${esc(s.race_recap)}</p></div>
-    ${s.sprint_recap ? `<div class="card"><h3>Sprint</h3><p>${esc(s.sprint_recap)}</p></div>` : ""}
-    <div class="card"><h3>Standings impact</h3><p>${esc(s.standings_impact)}</p></div>
-    <div class="card"><h3>Key storylines</h3><ul>${stories}</ul></div>
-    <div class="card"><h3>Sources</h3><ul>${sources}</ul>
-      <p><small>${esc((d.critic_note || {}).sources_note || "")}</small></p></div>`;
-}
+    const weekend = digest.is_sprint_weekend ? " · Sprint" : "";
+    add(app, "p", digest.season + " / R" + digest.round + weekend, "round");
+    add(app, "h2", digest.race_name);
+    add(app, "p", digest.circuit + " · " + digest.date, "meta");
+    add(app, "p", digest.summary, "summary");
 
-async function boot() {
-  $("apiBase").value = apiBase();
-  try {
-    const list = await getJSON("/digests").catch(() => []);
-    if (Array.isArray(list) && list.length) {
-      const pick = $("digestPick");
-      pick.hidden = false;
-      pick.innerHTML = list.map((x) => `<option value="${x.season}/${x.round}">${x.season} R${x.round}</option>`).join("");
-      pick.onchange = async () => render(await getJSON(`/digest/${pick.value}`));
+    section("Qualifying", sections.qualifying_recap);
+    if(sections.sprint_recap) section("Sprint", sections.sprint_recap);
+    section("Race", sections.race_recap);
+    section("Standings impact", sections.standings_impact);
+
+    const stories = section("Key storylines");
+    for(const story of sections.key_storylines) {
+        add(stories, "p", story);
     }
-    render(await getJSON("/digest/latest"));
-    $("status") || null;
-  } catch (e) {
-    $("app").innerHTML = `<p id="status">Failed to load digest: ${esc(e.message)}. Check the API base above.</p>`;
-    console.error(e);
-  }
+
+    const check = section("Grounding check");
+    add(check, "span", "Confidence: " + note.confidence, "badge " + note.confidence);
+    if(note.revision_applied) add(check, "p", "The writer revised the draft once.");
+    for(const claim of note.ungrounded_claims) {
+        const flag = add(check, "blockquote", claim.quote);
+        add(flag, "small", claim.reason);
+    }
+
+    const sources = section("Sources", note.sources_note);
+    for(const url of digest.sources) {
+        if(!/^https?:\/\//i.test(url)) continue;
+        const link = add(sources, "a", url);
+        link.href = url;
+    }
+    add(app, "p", "Generated " + digest.generated_at_utc, "meta");
+    pick.value = digest.season + "/" + digest.round;
 }
 
-$("reload").onclick = () => {
-  localStorage.setItem("gp_api", $("apiBase").value.trim());
-  boot();
-};
+async function getJSON(path, signal) {
+    const response = await fetch(base + path, {signal});
+    if(!response.ok) throw new Error("HTTP " + response.status + " on " + path);
+    return response.json();
+}
 
-boot();
+async function load(round="latest") {
+    //a slow response from the old API shouldn't replace the new round
+    if(request) request.abort();
+    request = new AbortController();
+    const signal = request.signal;
+    app.textContent = "Loading digest…";
+    try {
+        if(round=="latest") {
+            pick.hidden = true;
+            pick.replaceChildren();
+            const rounds = await getJSON("/digests", signal).catch(() => []);
+            if(signal.aborted) return;
+            for(const item of rounds) {
+                const label = item.season + " R" + item.round;
+                pick.add(new Option(label, item.season + "/" + item.round));
+            }
+            pick.hidden = !pick.length;
+        }
+        const digest = await getJSON("/digest/" + round, signal);
+        if(!signal.aborted) render(digest);
+    }
+    catch(error) {
+        if(signal.aborted) return;
+        app.textContent = "Failed to load digest: " + error.message + ". Check the API below or try another round.";
+    }
+}
+
+function boot(url) {
+    base = url.trim().replace(/\/+$/, "");
+    input.value = base;
+    try {
+        localStorage.setItem("gp_api", base);
+    }
+    catch {
+        //still allow a one-off URL if browser storage is disabled
+    }
+    load();
+}
+
+document.getElementById("controls").onsubmit = (event) => {
+    event.preventDefault();
+    page.searchParams.delete("api");
+    history.replaceState(null, "", page);
+    boot(input.value);
+};
+pick.onchange = () => load(pick.value);
+
+let saved;
+try {
+    saved = localStorage.getItem("gp_api");
+}
+catch {
+    saved = null;
+}
+boot(page.searchParams.get("api") || saved || DEFAULT_API);

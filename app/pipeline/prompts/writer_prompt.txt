@@ -6,7 +6,8 @@ Input 2 — STORYLINES (narrative color; attribute claims to sources where given
 Task: write a readable digest with EXACTLY these sections: qualifying_recap, race_recap, standings_impact, key_storylines, sprint_recap (null when not a sprint weekend).
 Rules:
 - Every factual claim (positions, names, times, points) must come from Input 1. Copy names/times verbatim.
-- Storyline material must be traceable to Input 2; keep its confidence labels, never upgrade "low" to fact.
+- Write one key_storylines entry per item in Input 2, in the same order. If there are no items, use [].
+- Keep uncertainty in the wording. The app appends the source confidence and web coverage labels.
 - If analyst "gaps" lists something missing, do not fill it in — write "not available in official data".
 - Concise, neutral fan tone. No invented quotes.
 
@@ -16,3 +17,8 @@ Output STRICT JSON:
   "key_storylines": [str], "sprint_recap": str|null
 }
 No prose outside the JSON.
+
+REVISION MODE (only when a previous draft + critic-flagged sentences are supplied): rewrite ONLY
+the flagged sentences so every claim traces to Input 1 or Input 2 (or say "not available in
+official data"); leave every other sentence exactly as it was. Output the full digest JSON again,
+same shape as above.

@@ -1,9 +1,6 @@
-"""API routes: GET /digest/{season}/{round}, GET /digest/latest (+ /digests list)."""
-from __future__ import annotations
-
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Path
 
 from app.api import schemas
 from app.storage import s3_store
@@ -11,29 +8,24 @@ from app.storage import s3_store
 log = logging.getLogger(__name__)
 router = APIRouter()
 
+def read_storage(read, *args):
+    try:
+        return read(*args)
+    except FileNotFoundError as error:
+        detail = f"digest {args[0]}/{args[1]} not found" if args else "no digest found"
+        raise HTTPException(status_code=404, detail=detail) from error
+    except Exception as error:
+        log.error("%s failed (%s)", read.__name__, type(error).__name__)
+        raise HTTPException(status_code=500, detail="storage unavailable") from error
 
 @router.get("/digest/latest", response_model=schemas.DigestResponse)
 def get_latest():
-    try:
-        return s3_store.get_latest()
-    except Exception as e:
-        log.warning("latest miss: %s", e)
-        raise HTTPException(status_code=404, detail="no digest found")
-
+    return read_storage(s3_store.get_latest)
 
 @router.get("/digest/{season}/{round}", response_model=schemas.DigestResponse)
-def get_digest(season: str, round: str):
-    try:
-        return s3_store.get_digest(season, round)
-    except Exception as e:
-        log.warning("digest %s/%s miss: %s", season, round, e)
-        raise HTTPException(status_code=404, detail=f"digest {season}/{round} not found")
-
+def get_digest(season: str = Path(pattern="^[0-9]{4}$"), round: str = Path(pattern="^[1-9][0-9]*$")):
+    return read_storage(s3_store.get_digest, season, round)
 
 @router.get("/digests", response_model=list[schemas.DigestListItem])
 def list_digests():
-    try:
-        return s3_store.list_digests()
-    except Exception as e:
-        log.warning("list failed: %s", e)
-        raise HTTPException(status_code=500, detail="storage unavailable")
+    return read_storage(s3_store.list_digests)

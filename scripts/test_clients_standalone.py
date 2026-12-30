@@ -1,61 +1,47 @@
-"""Standalone Phase-1 verification: calls each client against real completed race.
-
-Usage: python scripts/test_clients_standalone.py  (reads .env if present)
-Targets a known-completed race: 2024 round 24 (Abu Dhabi, non-sprint)
-plus sprint detection check on 2024 round 21 (Brazil, sprint).
-"""
-import json
-import logging
-import os
+#live checks for Abu Dhabi and the sprint in Brazil
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.clients import jolpica_client, tavily_client, llm_client
-
-SEASON, ROUND = 2024, 24
-
+from app.config import get_settings
 
 def main():
-    print("=== Jolpica: weekend bundle 2024/24 ===")
-    bundle = jolpica_client.fetch_weekend_bundle(SEASON, ROUND)
-    print("race name:", bundle["race"].get("raceName"), "| winner:",
-          (bundle["race"].get("Results") or [{}])[0].get("Driver", {}).get("familyName"))
+    settings = get_settings()
+    bundle = jolpica_client.fetch_weekend_bundle(2024, 24)
+    winner = bundle["race"]["Results"][0]["Driver"]["familyName"]
+    pole = bundle["qualifying"]["QualifyingResults"][0]["Driver"]["familyName"]
+    leader = bundle["driver_standings"]["DriverStandings"][0]["Driver"]["familyName"]
+    print("race name:", bundle["race"]["raceName"], "| winner:", winner)
     print("is_sprint_weekend:", bundle["is_sprint_weekend"])
-    print("quali pole:", ((bundle["qualifying"].get("QualifyingResults") or [{}])[0].get("Driver", {}).get("familyName")))
-    print("driver standings leader:", ((bundle["driver_standings"].get("DriverStandings") or [{}])[0].get("Driver", {}).get("familyName")))
+    print("quali pole:", pole)
+    print("driver standings leader:", leader)
     print("pitstops count:", len(bundle["pitstops"]), "| laps sample:", len(bundle["laps_sample"]))
+    assert winner == pole == "Norris" and leader == "Verstappen"
+    assert not bundle["is_sprint_weekend"]
 
-    print("\n=== Jolpica: sprint detection 2024/21 (expect True) ===")
-    print("is_sprint_weekend:", jolpica_client.is_sprint_weekend(2024, 21))
-    sp = jolpica_client.get_sprint_results(2024, 21)
-    print("sprint winner:", ((sp.get("SprintResults") or sp.get("Results") or [{}])[0].get("Driver", {}).get("familyName")))
+    assert jolpica_client.is_sprint_weekend(2024, 21)
+    sprint = jolpica_client.get_sprint_results(2024, 21)
+    rows = sprint.get("SprintResults") or sprint["Results"]
+    print("sprint winner:", rows[0]["Driver"]["familyName"])
+    assert rows[0]["Driver"]["familyName"] == "Norris"
 
-    print("\n=== Tavily ===")
-    if os.getenv("TAVILY_API_KEY"):
-        t = tavily_client.search("F1 2024 Abu Dhabi Grand Prix results", max_results=2)
-        print("answer:", (t.get("answer") or "")[:300])
-        print("results:", len(t["results"]), (t["results"][0]["title"] if t["results"] else None))
+    if settings.TAVILY_API_KEY:
+        data = tavily_client.search("F1 2024 Abu Dhabi Grand Prix results", max_results=2)
+        print("answer:", (data.get("answer") or "")[:300])
+        assert data["results"]
+        print("results:", len(data["results"]), data["results"][0]["title"])
     else:
         print("SKIP (no TAVILY_API_KEY)")
 
-    print("\n=== Gemini LLM ===")
-    if os.getenv("GOOGLE_AI_STUDIO_API_KEY"):
-        out = llm_client.generate("Say 'GridPrecis client OK' and nothing else.", max_output_tokens=32)
-        print("llm output:", out[:200])
+    if settings.GOOGLE_AI_STUDIO_API_KEY:
+        text = llm_client.generate("Say 'GridPrecis client OK' and nothing else.", max_output_tokens=32)
+        print("llm output:", text[:200])
+        assert "GridPrecis client OK" in text
     else:
         print("SKIP (no GOOGLE_AI_STUDIO_API_KEY)")
-
-    print("\nSTANDALONE_CLIENT_TEST_DONE")
-
+    print("STANDALONE_CLIENT_TEST_DONE")
 
 if __name__ == "__main__":
     main()

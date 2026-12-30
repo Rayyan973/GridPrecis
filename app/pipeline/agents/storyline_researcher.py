@@ -1,63 +1,97 @@
-"""Storyline Researcher — Tavily narrative context + LLM synthesis (with offline fallback)."""
-from __future__ import annotations
-
 import json
 import logging
-import os
+import re
 from pathlib import Path
-from typing import Any, Callable, Optional
+from urllib.parse import urlsplit
+
+from app.clients import llm_client, tavily_client
 
 log = logging.getLogger(__name__)
-PROMPT = (Path(__file__).parent.parent / "prompts" / "storyline_researcher_prompt.txt").read_text()
+PROMPT = (Path(__file__).parents[1] / "prompts/storyline_researcher_prompt.txt").read_text()
 
-
-def _fallback_synthesis(raw: dict[str, Any], race_name: str) -> dict[str, Any]:
-    """Deterministic fallback when no LLM key: structure raw searches directly."""
-    storylines, quotes = [], []
-    for s in raw.get("searches", []):
-        if s.get("results"):
-            top = s["results"][0]
-            storylines.append({
-                "title": s.get("query", "")[:120],
-                "summary": (s.get("answer") or top.get("content", ""))[:600] or "See sources.",
-                "sources": [r.get("url") for r in s["results"][:3] if r.get("url")],
-                "confidence": "medium",
-                "sessions": ["paddock"],
-            })
-    return {"storylines": storylines, "driver_quotes": quotes,
-            "coverage_note": (f"Offline synthesis for {race_name}: {len(storylines)} web items grouped by query. "
-                              "FP1/FP2/FP3 coverage is web-search only (Jolpica has no practice data).")}
-
-
-def run(state: dict, search_fn: Optional[Callable] = None, generate: Optional[Callable] = None, **kwargs) -> dict:
-    season, round_ = state.get("season", ""), state.get("round", "")
-    race_name = state.get("race_name", "") or ((state.get("weekend_bundle") or {}).get("race") or {}).get("raceName", "")
-
-    if search_fn is None:
-        from app.clients import tavily_client
-        search_fn = tavily_client.search_weekend_storylines
+def valid_source(url):
+    if not isinstance(url, str):
+        return False
     try:
-        raw = search_fn(season, round_, race_name)
-    except Exception as e:
-        log.warning("tavily search failed: %s", e)
-        raw = {"season": season, "round": round_, "searches": [], "error": str(e)}
+        parts = urlsplit(url)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        return False
 
-    if generate is None and os.getenv("GOOGLE_AI_STUDIO_API_KEY"):
-        from app.clients import llm_client
-        generate = llm_client.generate
+def _fallback_synthesis(raw, race_name):
+    stories = []
+    for search in raw.get("searches", []):
+        results = [item for item in search.get("results") or [] if valid_source(item.get("url"))]
+        if not results:
+            continue
+        summary = search.get("answer") or results[0].get("content")
+        if not summary:
+            continue
 
-    storylines: Optional[dict] = None
-    if generate is not None:
+        title = search.get("query", "")[:120]
+        sessions = re.findall(r"\bFP[123]\b", title + " " + summary)
+        stories.append({
+            "title": title,
+            "summary": summary[:600],
+            "sources": [item["url"] for item in results[:3]],
+            "confidence": "medium",
+            "sessions": list(dict.fromkeys(sessions)) or ["paddock"]
+        })
+    return {
+        "storylines": stories,
+        "driver_quotes": [],
+        "coverage_note": f"{race_name}: {len(stories)} web items. Practice coverage is web-search only."
+    }
+
+def cited_stories(data, urls):
+    stories = []
+    for item in data["storylines"]:
+        if not all(isinstance(item.get(key), str) and item[key].strip() for key in ("title", "summary")):
+            continue
+        if item.get("confidence") not in ("high", "medium", "low"):
+            continue
+        sources = [url for url in item["sources"] if url in urls]
+        if sources:
+            stories.append({
+                "title": item["title"], "summary": item["summary"], "sources": sources,
+                "confidence": item["confidence"], "sessions": item.get("sessions", [])
+            })
+    if not stories:
+        raise ValueError("no cited storylines")
+
+    quotes = []
+    for quote in data.get("driver_quotes", []):
+        if quote.get("source") in urls and quote.get("driver") and quote.get("quote"):
+            quotes.append(quote)
+    return {"storylines": stories, "driver_quotes": quotes, "coverage_note": data.get("coverage_note", "")}
+
+def run(state, search_fn=None, generate=None, **kwargs):
+    race = state.get("weekend_bundle", {}).get("race", {})
+    name = state.get("race_name") or race.get("raceName", "")
+    search = search_fn or tavily_client.search_weekend_storylines
+    try:
+        raw = search(state["season"], state["round"], name)
+    except Exception as error:
+        log.warning("search failed (%s)", type(error).__name__)
+        raw = {"searches": []}
+
+    stories = _fallback_synthesis(raw, name)
+    generate = llm_client.generator(generate)
+    if generate and stories["storylines"]:
+        urls = set()
+        for query in raw["searches"]:
+            for result in query.get("results") or []:
+                if valid_source(result.get("url")):
+                    urls.add(result["url"])
         try:
-            out = generate(PROMPT + "\n\nRACE: " + race_name + "\nSEARCH DATA:\n" + json.dumps(raw)[:12000])
-            start, end = out.find("{"), out.rfind("}")
-            if start != -1 and end != -1:
-                storylines = json.loads(out[start:end + 1])
-        except Exception as e:
-            log.warning("researcher LLM synthesis failed, using fallback: %s", e)
-    if storylines is None:
-        storylines = _fallback_synthesis(raw, race_name)
+            prompt = f"{PROMPT}\nRACE: {name}\nSEARCH DATA:\n{json.dumps(raw)[:12000]}"
+            stories = cited_stories(llm_client.parse_json(generate(prompt)), urls)
+        except Exception as error:
+            log.warning("using search excerpts (%s)", type(error).__name__)
 
-    log.info("researcher: %d storylines", len(storylines.get("storylines", [])))
-    return {"storyline_raw": raw, "storylines": storylines,
-            "run_log": [*state.get("run_log", []), "storyline_researcher: synthesis done"]}
+    for item in stories["storylines"]:
+        text = f"{item['title']} {item['summary']} {item.get('sessions', [])}"
+        if re.search(r"\b(FP[123]|practice)\b", text, re.I):
+            item["coverage"] = "web-search only"
+
+    return {"storyline_raw": raw, "storylines": stories, "run_log": ["storyline_researcher: synthesis done"]}

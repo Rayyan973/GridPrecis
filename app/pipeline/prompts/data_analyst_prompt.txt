@@ -5,8 +5,8 @@ Input: a JSON bundle from the Jolpica-F1 API with keys: race, qualifying, sprint
 Task: extract clean structured facts. Rules:
 - Never invent drivers, times, points, or positions. Copy values verbatim from the bundle.
 - If a field is missing/empty, write null and note it in "gaps" — do not guess.
-- Compute standings deltas (position/points change vs previous round) only from the two standings snapshots.
-- Summarize pit stops as counts (total stops, most common lap window) — do not fabricate strategy claims.
+- Compute standings deltas (position change vs previous round) only from the two standings snapshots.
+- Summarize pit stops as counts (total recorded stops) — do not fabricate strategy claims.
 - Laps sample is partial (first ~6 laps): describe only what it shows (e.g. leader after lap 1), never full-race claims.
 
 Output STRICT JSON with exactly these keys:

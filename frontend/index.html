@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GridPrécis — Weekly F1 Digest</title>
-<link rel="stylesheet" href="style.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GridPrécis — Weekly F1 Digest</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="script.js"></script>
 </head>
 <body>
-<header>
-  <h1>GridPrécis</h1>
-  <p class="tagline">Automated weekly Formula 1 race-weekend digest</p>
-  <div class="controls">
-    <label>API: <input id="apiBase" size="40" placeholder="https://your-ec2/api"></label>
-    <button id="reload">Load</button>
-    <select id="digestPick" hidden></select>
-  </div>
-</header>
-<main id="app"><p id="status">Loading latest digest…</p></main>
-<footer>
-  <p>Facts: Jolpica-F1 (Ergast) · Narratives: web search · Practice-session coverage is web-search only (no Jolpica practice data).</p>
-</footer>
-<script src="script.js"></script>
+    <header>
+        <h1>GridPrécis</h1>
+        <select id="digestPick" aria-label="Race weekend" hidden></select>
+    </header>
+    <main id="app" aria-live="polite">Loading latest digest…</main>
+    <footer>
+        <p>Results from Jolpica-F1. Practice reports come from web searches only.</p>
+        <form id="controls">
+            <label for="apiBase">API</label>
+            <input id="apiBase" type="url" required>
+            <button id="reload">Load</button>
+        </form>
+    </footer>
 </body>
 </html>

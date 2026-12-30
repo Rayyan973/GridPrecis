@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
-# GridPrécis deploy script — runs ON the EC2 instance (via SSH from CI or manually).
-# Pulls latest main, installs deps, restarts the API service.
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/gridprecis}"
-BRANCH="${BRANCH:-main}"
-
+export APP_DIR="${APP_DIR:-/opt/gridprecis}"
 cd "$APP_DIR"
-echo "[deploy] fetching $BRANCH..."
-git fetch origin "$BRANCH"
-git reset --hard "origin/$BRANCH"
+branch=$(git branch --show-current)
+if [[ -z "$branch" || "$branch" != "${BRANCH:-$branch}" || -n "$(git status --porcelain)" ]]; then
+    echo "[deploy] check the branch and local changes before deploying" >&2
+    exit 1
+fi
 
-echo "[deploy] installing deps..."
-if [ ! -d .venv ]; then python3 -m venv .venv; fi
-.venv/bin/pip install -q --upgrade pip
+echo "[deploy] fetching $branch"
+git fetch origin "$branch"
+git merge-base --is-ancestor HEAD FETCH_HEAD
+git merge --ff-only FETCH_HEAD
+
+if [[ ! -d .venv ]]; then
+    python3 -m venv .venv
+fi
 .venv/bin/pip install -q -r requirements.txt
-
-echo "[deploy] smoke-testing..."
+.venv/bin/python -m pip check
 .venv/bin/python -m pytest tests/ -q
 
-echo "[deploy] restarting service..."
-sudo systemctl daemon-reload
+bash scripts/setup_cron.sh
 sudo systemctl restart gridprecis-api.service
-sleep 3
-curl -sf http://localhost:8000/health || { echo "[deploy] health check FAILED"; exit 1; }
-echo "[deploy] OK — API healthy."
+curl -fsS --retry 5 --retry-connrefused --max-time 10 http://localhost:8000/health
+curl -fsS --max-time 15 http://localhost:8000/digests >/dev/null
+echo "[deploy] API and storage ready"

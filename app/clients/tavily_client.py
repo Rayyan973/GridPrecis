@@ -1,76 +1,54 @@
-"""Tavily web-search client (storyline narratives). Requires TAVILY_API_KEY."""
-from __future__ import annotations
-
 import logging
-import os
-from typing import Any, Optional
 
 import requests
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
-log = logging.getLogger(__name__)
+from app.config import get_settings
 
+log = logging.getLogger(__name__)
 TAVILY_URL = "https://api.tavily.com/search"
 TIMEOUT = 25
 
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(max=8),
+       retry=retry_if_exception_type(requests.RequestException), reraise=True)
+def _post(payload):
+    response = requests.post(TAVILY_URL, json=payload, timeout=TIMEOUT)
+    response.raise_for_status()
+    return response.json()
 
-@retry(
-    stop=stop_after_attempt(3),
-    wait=wait_exponential(multiplier=1, min=1, max=8),
-    retry=retry_if_exception_type((requests.RequestException,)),
-    reraise=True,
-)
-def _post(payload: dict[str, Any]) -> dict[str, Any]:
-    log.info("Tavily search: %s", payload.get("query"))
-    resp = requests.post(TAVILY_URL, json=payload, timeout=TIMEOUT)
-    resp.raise_for_status()
-    return resp.json()
-
-
-def search(
-    query: str,
-    api_key: Optional[str] = None,
-    max_results: int = 5,
-    search_depth: str = "basic",
-    include_answer: bool = True,
-) -> dict[str, Any]:
-    """Run one Tavily query. Returns normalized dict with results + answer."""
-    key = api_key or os.getenv("TAVILY_API_KEY", "")
+def search(query, api_key=None, max_results=5, search_depth="basic", include_answer=True):
+    key = api_key or get_settings().TAVILY_API_KEY
     if not key:
         raise RuntimeError("TAVILY_API_KEY is not set")
-    payload = {
-        "api_key": key,
-        "query": query,
-        "max_results": max_results,
-        "search_depth": search_depth,
-        "include_answer": include_answer,
-    }
-    data = _post(payload)
-    results = [
-        {"title": r.get("title"), "url": r.get("url"), "content": (r.get("content") or "")[:1500]}
-        for r in (data.get("results") or [])
-    ]
+
+    data = _post({
+        "api_key": key, "query": query, "max_results": max_results,
+        "search_depth": search_depth, "include_answer": include_answer
+    })
+    results = []
+    for item in data.get("results") or []:
+        results.append({
+            "title": item.get("title"),
+            "url": item.get("url"),
+            "content": (item.get("content") or "")[:1500]
+        })
     return {"query": query, "answer": data.get("answer", ""), "results": results}
 
+def search_weekend_storylines(season, round_, race_name="", api_key=None):
+    if not api_key and not get_settings().TAVILY_API_KEY:
+        return {"season": str(season), "round": str(round_), "searches": []}
 
-def search_weekend_storylines(
-    season: int | str,
-    round_: int | str,
-    race_name: str = "",
-    api_key: Optional[str] = None,
-) -> dict[str, Any]:
-    """Batched storyline searches for a race weekend (kept small for free tier)."""
-    base = f"F1 {season} {race_name} round {round_}".strip()
+    base = f"F1 {season} {race_name} round {round_}"
     queries = [
         f"{base} practice FP1 FP2 FP3 notes",
         f"{base} qualifying results driver quotes",
-        f"{base} race incidents weather controversy",
+        f"{base} race incidents weather controversy"
     ]
-    out = []
-    for q in queries:
+    searches = []
+    for query in queries:
         try:
-            out.append(search(q, api_key=api_key))
-        except Exception as e:
-            log.warning("Tavily query failed %r: %s", q, e)
-            out.append({"query": q, "answer": "", "results": [], "error": str(e)})
-    return {"season": str(season), "round": str(round_), "searches": out}
+            searches.append(search(query, api_key=api_key))
+        except Exception as error:
+            log.warning("Tavily query failed (%s)", type(error).__name__)
+            searches.append({"query": query, "answer": "", "results": [], "error": type(error).__name__})
+    return {"season": str(season), "round": str(round_), "searches": searches}

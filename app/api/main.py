@@ -1,37 +1,39 @@
-"""FastAPI entrypoint: uvicorn app.api.main:app"""
-from __future__ import annotations
-
 import logging
-import os
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+from app.api.routes import router
+from app.config import get_settings
+from app.storage import s3_store
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-
-from app.api.routes import router  # noqa: E402
+STALE_AFTER_HOURS = 8 * 24
+log = logging.getLogger(__name__)
 
 app = FastAPI(title="GridPrécis API", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # static GitHub Pages frontend; tighten if desired
-    allow_methods=["GET"],
-    allow_headers=["*"],
-)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 app.include_router(router)
 
+def utc_now():
+    return datetime.now(timezone.utc)
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
-
+    result = {"status": "ok", "latest_digest_age_hours": None, "stale": "unknown"}
+    try:
+        latest = s3_store.get_latest()
+        generated = datetime.fromisoformat(latest["generated_at_utc"].replace("Z", "+00:00"))
+        hours = (utc_now() - generated).total_seconds()/3600
+        result["latest_digest_age_hours"] = round(hours, 1)
+        result["stale"] = hours > STALE_AFTER_HOURS
+    except FileNotFoundError:
+        pass
+    except Exception as error:
+        log.warning("couldn't check digest age (%s)", type(error).__name__)
+    return result
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host=os.getenv("API_HOST", "0.0.0.0"), port=int(os.getenv("API_PORT", "8000")))
+    settings = get_settings()
+    uvicorn.run(app, host=settings.API_HOST, port=settings.API_PORT)
